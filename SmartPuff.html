@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SmartPuff - Aplikasi HP</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Leaflet.js for Interactive Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background-color: #9ca3af; border-radius: 20px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background-color: #e5e7eb; }
+        .slide-in { animation: slideIn 0.3s ease-out forwards; }
+        .slide-out { animation: slideOut 0.3s ease-in forwards; }
+        @keyframes slideIn { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        @keyframes slideOut { from { transform: translateY(0); } to { transform: translateY(100%); } }
+        .leaflet-container { z-index: 10; }
+        .leaflet-popup-content-wrapper { border-radius: 8px; }
+        .app-screen { display: none; }
+        .app-screen.active { display: flex; }
+        .filter-btn.active { background-color: #3B82F6; color: white; }
+    </style>
+</head>
+<body class="bg-gray-200 flex items-center justify-center min-h-screen">
+
+    <!-- Mobile App Container -->
+    <div class="w-full max-w-sm h-[800px] bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col relative">
+
+        <!-- Header -->
+        <header class="p-4 flex justify-between items-center border-b border-gray-200 flex-shrink-0">
+            <img src="cloud.png" class="h-8 w-auto">
+            <img src="https://placehold.co/32x32/E2E8F0/4A5568?text=U" alt="Foto Profil Pengguna" class="w-8 h-8 rounded-full">
+        </header>
+
+        <!-- Screens Container -->
+        <main class="flex-grow overflow-hidden relative">
+            <!-- Beranda Screen -->
+            <div id="screen-beranda" class="app-screen active flex-col h-full">
+                <div class="p-4 space-y-3 flex-shrink-0">
+                    <div class="relative"><input id="search-input" type="text" placeholder="Cari lokasi..." class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500"><i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400"></i></div>
+                    <div id="filter-container" class="flex space-x-2 overflow-x-auto pb-2 custom-scrollbar">
+                        <button data-filter="all" class="filter-btn active flex-shrink-0 px-4 py-1.5 text-sm font-medium rounded-full bg-gray-100 text-gray-600">Semua</button>
+                        <button data-filter="isIndoor" class="filter-btn flex-shrink-0 px-4 py-1.5 text-sm font-medium rounded-full bg-gray-100 text-gray-600">Indoor</button>
+                        <button data-filter="isOutdoor" class="filter-btn flex-shrink-0 px-4 py-1.5 text-sm font-medium rounded-full bg-gray-100 text-gray-600">Outdoor</button>
+                        <button data-filter="hasAC" class="filter-btn flex-shrink-0 px-4 py-1.5 text-sm font-medium rounded-full bg-gray-100 text-gray-600">Ber-AC</button>
+                    </div>
+                </div>
+                <div class="flex-grow bg-gray-200 relative">
+                    <div id="map" class="w-full h-full"></div>
+                    <div class="absolute top-2 left-2 z-20 bg-white/80 backdrop-blur-sm p-2 rounded-lg shadow">
+                         <p class="text-xs font-bold text-gray-800">Cuaca: 24°C, Angin 5 km/j</p>
+                    </div>
+                    <div id="locate-btn" class="absolute bottom-16 right-4 bg-white p-2 rounded-full shadow-lg z-20 cursor-pointer"><i data-lucide="crosshair" class="w-6 h-6 text-blue-600"></i></div>
+                    <button id="add-location-btn-map" class="absolute bottom-4 right-4 bg-blue-600 text-white p-3 rounded-full shadow-lg z-20 cursor-pointer"><i data-lucide="plus" class="w-6 h-6"></i></button>
+                </div>
+                <div class="bg-white p-4 h-1/3 overflow-y-auto custom-scrollbar flex-shrink-0">
+                    <div class="flex justify-between items-center mb-3">
+                        <select id="sort-by" class="text-sm p-1 border-none focus:ring-0 font-bold text-gray-800"><option value="default">Zona Terdekat</option><option value="rating">Rating Tertinggi</option><option value="density">Paling Sepi</option></select>
+                        <a href="#" class="text-sm text-blue-600 font-medium">Lihat semua</a>
+                    </div>
+                    <div id="list-container" class="space-y-3"></div>
+                </div>
+            </div>
+
+            <!-- Tambah Lokasi Screen -->
+            <div id="screen-tambah" class="app-screen p-6 flex-col h-full overflow-y-auto custom-scrollbar">
+                <h2 class="text-2xl font-bold text-gray-800 mb-4">Sarankan Lokasi Baru</h2>
+                <form id="add-location-form" class="space-y-4">
+                    <div><label for="loc-name" class="block text-sm font-medium text-gray-700 mb-1">Nama Lokasi</label><input type="text" id="loc-name" required class="w-full p-2 border border-gray-300 rounded-lg"></div>
+                    <div><label for="loc-address" class="block text-sm font-medium text-gray-700 mb-1">Alamat</label><input type="text" id="loc-address" required class="w-full p-2 border border-gray-300 rounded-lg"></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-1">Fasilitas</label><div class="flex space-x-4"><label class="flex items-center"><input type="checkbox" id="loc-indoor" class="h-4 w-4"> <span class="ml-2">Indoor</span></label><label class="flex items-center"><input type="checkbox" id="loc-outdoor" class="h-4 w-4"> <span class="ml-2">Outdoor</span></label><label class="flex items-center"><input type="checkbox" id="loc-ac" class="h-4 w-4"> <span class="ml-2">Ber-AC</span></label></div></div>
+                    <button type="submit" class="w-full bg-blue-600 text-white font-bold py-3 rounded-full hover:bg-blue-700">Sarankan Lokasi</button>
+                </form>
+            </div>
+
+            <!-- Lapor Screen -->
+            <div id="screen-lapor" class="app-screen p-6 flex-col h-full overflow-y-auto custom-scrollbar">
+                <h2 class="text-2xl font-bold text-gray-800 mb-4">Laporkan Pelanggaran</h2>
+                <form id="report-form" class="space-y-4">
+                    <div><label for="report-type" class="block text-sm font-medium text-gray-700 mb-1">Jenis Pelanggaran</label><select id="report-type" class="w-full p-2 border border-gray-300 rounded-lg"><option>Merokok di luar zona</option><option>Zona merokok kotor/tidak terawat</option><option>Lainnya</option></select></div>
+                    <div><label for="report-description" class="block text-sm font-medium text-gray-700 mb-1">Deskripsi</label><textarea id="report-description" rows="4" placeholder="Jelaskan detail laporan..." class="w-full p-2 border border-gray-300 rounded-lg"></textarea></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-1">Tambah Foto</label><div class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-md"><div class="space-y-1 text-center"><i data-lucide="image" class="mx-auto h-12 w-12 text-gray-400"></i><div class="flex text-sm text-gray-600"><label for="file-upload" class="relative cursor-pointer bg-white rounded-md font-medium text-blue-600 hover:text-blue-500"><span>Unggah file</span><input id="file-upload" name="file-upload" type="file" class="sr-only"></label></div><p class="text-xs text-gray-500">PNG, JPG</p></div></div></div>
+                    <button type="submit" class="w-full bg-blue-600 text-white font-bold py-3 rounded-full hover:bg-blue-700">Kirim Laporan</button>
+                </form>
+            </div>
+
+            <!-- Edukasi Screen -->
+            <div id="screen-edukasi" class="app-screen p-6 flex-col h-full overflow-y-auto custom-scrollbar">
+                <h2 class="text-2xl font-bold text-gray-800 mb-4">Pusat Edukasi</h2>
+                <div id="education-list-container" class="space-y-4">
+                    <!-- Konten Edukasi akan di-render di sini -->
+                </div>
+            </div>
+
+            <!-- Profil Screen -->
+            <div id="screen-profil" class="app-screen flex-col h-full bg-gray-50 overflow-y-auto custom-scrollbar">
+                <div class="p-6 flex flex-col items-center"><img src="https://placehold.co/96x96/E2E8F0/4A5568?text=U" alt="Foto Profil" class="w-24 h-24 rounded-full mb-4"><div id="profile-display"><h2 id="profile-name" class="text-xl font-bold text-gray-800 text-center"></h2><p id="profile-email" class="text-sm text-gray-500 text-center"></p></div><div id="profile-edit-form" class="hidden w-full space-y-2"><input type="text" id="edit-name" class="w-full p-2 border border-gray-300 rounded-lg text-center text-xl font-bold"><input type="email" id="edit-email" class="w-full p-2 border border-gray-300 rounded-lg text-center text-sm"></div></div>
+                <div class="px-6 py-4"><div class="bg-white rounded-lg shadow-sm overflow-hidden"><a href="#" id="edit-profile-btn" class="flex items-center p-4 border-b border-gray-200 hover:bg-gray-50"><i data-lucide="edit" class="w-5 h-5 text-gray-500 mr-4"></i><span class="flex-grow text-gray-700">Edit Profil</span></a><a href="#" class="flex items-center p-4 text-red-600 hover:bg-red-50"><i data-lucide="log-out" class="w-5 h-5 mr-4"></i><span class="flex-grow font-medium">Keluar</span></a></div></div>
+            </div>
+        </main>
+
+        <!-- Bottom Navigation -->
+        <nav class="border-t border-gray-200 p-2 flex-shrink-0">
+            <div id="nav-container" class="flex justify-around">
+                <a href="#" data-screen="beranda" class="nav-btn flex flex-col items-center text-blue-600 w-1/4"><i data-lucide="home" class="w-6 h-6"></i><span class="text-xs font-medium">Beranda</span></a>
+                <a href="#" data-screen="lapor" class="nav-btn flex flex-col items-center text-gray-500 w-1/4"><i data-lucide="flag" class="w-6 h-6"></i><span class="text-xs">Lapor</span></a>
+                <a href="#" data-screen="edukasi" class="nav-btn flex flex-col items-center text-gray-500 w-1/4"><i data-lucide="book-open" class="w-6 h-6"></i><span class="text-xs">Edukasi</span></a>
+                <a href="#" data-screen="profil" class="nav-btn flex flex-col items-center text-gray-500 w-1/4"><i data-lucide="user" class="w-6 h-6"></i><span class="text-xs">Profil</span></a>
+            </div>
+        </nav>
+
+        <!-- Detail View Screen (Lokasi) -->
+        <div id="detail-view" class="absolute inset-0 bg-white transform translate-y-full flex-col hidden z-30"></div>
+        <!-- Detail View Screen (Edukasi) -->
+        <div id="education-detail-view" class="absolute inset-0 bg-white transform translate-y-full flex-col hidden z-40"></div>
+        <!-- Notifikasi Sukses -->
+        <div id="success-notification" class="absolute bottom-20 left-1/2 -translate-x-1/2 bg-gray-900 text-white py-2 px-4 rounded-full shadow-lg opacity-0 transition-opacity duration-300 z-50"></div>
+    </div>
+
+    <script>
+        // --- DATA ---
+        let userData = { name: 'Pengguna SmartPuff', email: 'pengguna.smartpuff@email.com' };
+        let locations = [
+            { id: 1, name: 'Kopi Kenangan Jiwa', address: 'Jl. Merdeka No. 12', type: 'Outdoor', density: 'Ramai', rating: 4.8, description: 'Tempat nyaman untuk bersantai sambil merokok di area terbuka.', imageUrl: 'https://placehold.co/400x200/CBD5E0/4A5568?text=Kopi+Kenangan', logoUrl: 'https://placehold.co/64x64/CBD5E0/4A5568?text=KKJ', latlng: [-6.914744, 107.609810], isIndoor: false, isOutdoor: true, hasAC: false, reviews: [{name: 'Budi', rating: 5, comment: 'Tempatnya asik banget buat nongkrong sore.'}] },
+            { id: 2, name: 'Urban Rooftop Space', address: 'Gedung B, Lt. 5', type: 'Indoor & Outdoor', density: 'Sedang', rating: 4.5, description: 'Dilengkapi AC di area indoor, pemandangan kota, musik live.', imageUrl: 'https://placehold.co/400x200/A0AEC0/FFFFFF?text=Urban+Rooftop', logoUrl: 'https://placehold.co/64x64/A0AEC0/FFFFFF?text=URS', latlng: [-6.924744, 107.619810], isIndoor: true, isOutdoor: true, hasAC: true, reviews: [{name: 'Citra', rating: 4, comment: 'Pemandangannya bagus, tapi agak mahal.'}] },
+            { id: 3, name: 'Taman Kota Sejahtera', address: 'Jl. Pahlawan', type: 'Outdoor', density: 'Sepi', rating: 4.2, description: 'Area terbuka hijau, banyak tempat duduk, udara segar.', imageUrl: 'https://placehold.co/400x200/9AE6B4/2F855A?text=Taman+Kota', logoUrl: 'https://placehold.co/64x64/9AE6B4/2F855A?text=TKS', latlng: [-6.904744, 107.629810], isIndoor: false, isOutdoor: true, hasAC: false, reviews: [] },
+            { id: 4, name: 'Kafe Senja Indoor', address: 'Jl. Asia Afrika', type: 'Indoor', density: 'Sedang', rating: 4.6, description: 'Kafe dengan ruang merokok indoor full AC dan nyaman.', imageUrl: 'https://placehold.co/400x200/FEEBC8/9C4221?text=Kafe+Senja', logoUrl: 'https://placehold.co/64x64/FEEBC8/9C4221?text=KS', latlng: [-6.921838, 107.607123], isIndoor: true, isOutdoor: false, hasAC: true, reviews: [{name: 'Doni', rating: 5, comment: 'Sangat nyaman, AC dingin!'}] },
+        ];
+        const educationArticles = [
+            { id: 1, title: 'Bahaya Asap Rokok Pasif', summary: 'Ketahui risiko kesehatan bagi orang di sekitar Anda.', imageUrl: 'https://placehold.co/80x80/FECACA/991B1B?text=Health', fullContent: 'Asap rokok pasif mengandung lebih dari 7.000 bahan kimia, di antaranya ratusan beracun dan sekitar 70 dapat menyebabkan kanker. Paparan asap rokok pasif dapat meningkatkan risiko penyakit jantung, kanker paru-paru, dan masalah pernapasan serius pada anak-anak dan orang dewasa yang tidak merokok.' },
+            { id: 2, title: '5 Tips Berhenti Merokok', summary: 'Langkah praktis untuk memulai perjalanan bebas rokok.', imageUrl: 'https://placehold.co/80x80/A7F3D0/065F46?text=Tips', fullContent: '1. Tetapkan Tanggal: Pilih tanggal spesifik untuk berhenti dan berkomitmenlah. 2. Cari Dukungan: Beri tahu keluarga dan teman tentang niat Anda. 3. Kelola Stres: Cari cara sehat untuk mengatasi stres seperti olahraga atau meditasi. 4. Hindari Pemicu: Jauhi situasi atau kebiasaan yang memicu keinginan merokok. 5. Rayakan Keberhasilan: Hargai setiap pencapaian, sekecil apapun itu.' },
+            { id: 3, title: 'Etika Merokok di Publik', summary: 'Menjadi perokok yang bertanggung jawab.', imageUrl: 'https://placehold.co/80x80/BFDBFE/1E40AF?text=Etika', fullContent: 'Menjadi perokok yang bertanggung jawab berarti menghormati orang lain. Selalu gunakan zona merokok yang telah disediakan, jangan membuang puntung sembarangan, dan perhatikan arah angin untuk meminimalisir paparan asap kepada orang di sekitar Anda. Kesadaran ini menciptakan lingkungan yang lebih nyaman bagi semua orang.' }
+        ];
+
+        // --- STATE & MAP VARIABLES ---
+        let activeFilters = { all: true, isIndoor: false, isOutdoor: false, hasAC: false };
+        let searchTerm = '';
+        let sortBy = 'default';
+        let map;
+        let markersLayer;
+        let redIcon, yellowIcon, greenIcon;
+
+        // --- MAP INITIALIZATION ---
+        function initMap() {
+            if (document.getElementById('map') && !map) {
+                map = L.map('map').setView([-6.9175, 107.6191], 13);
+                L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap &copy; CARTO' }).addTo(map);
+                markersLayer.addTo(map);
+            }
+        }
+
+        // --- PIN ICONS DEFINITION ---
+        function createPinIcon(color) {
+            const svgIcon = `<svg width="32" height="44" viewBox="0 0 32 44" xmlns="http://www.w3.org/2000/svg"><defs><filter id="shadow" x="-50%" y="-50%" width="200%" height="200%"><feDropShadow dx="0" dy="2" stdDeviation="1.5" flood-color="#000000" flood-opacity="0.4"/></filter></defs><g filter="url(#shadow)"><path d="M16 4C8.268 4 2 10.268 2 18c0 10.5 14 26 14 26s14-15.5 14-26C30 10.268 23.732 4 16 4z" fill="${color}" stroke="#000000" stroke-width="3"/></g></svg>`;
+            return L.icon({ iconUrl: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svgIcon), iconSize: [32, 44], iconAnchor: [16, 44], popupAnchor: [0, -44] });
+        }
+
+        // --- RENDERING LOGIC ---
+        function renderContent() {
+            const listContainer = document.getElementById('list-container');
+            if (!listContainer) return;
+            listContainer.innerHTML = '';
+            markersLayer.clearLayers();
+            let processedLocations = [...locations];
+            if (sortBy === 'rating') processedLocations.sort((a, b) => b.rating - a.rating);
+            if (sortBy === 'density') processedLocations.sort((a, b) => (a.density === 'Sepi' ? -1 : a.density === 'Sedang' ? 0 : 1) - (b.density === 'Sepi' ? -1 : b.density === 'Sedang' ? 0 : 1));
+            const filteredLocations = processedLocations.filter(loc => {
+                const matchesSearch = loc.name.toLowerCase().includes(searchTerm.toLowerCase());
+                if (!matchesSearch) return false;
+                if (activeFilters.all) return true;
+                return Object.keys(activeFilters).every(filter => !activeFilters[filter] || loc[filter]);
+            });
+            if (filteredLocations.length === 0) listContainer.innerHTML = `<p class="text-center text-gray-500 mt-4">Tidak ada lokasi yang cocok.</p>`;
+            filteredLocations.forEach(location => {
+                const listItem = document.createElement('div');
+                listItem.className = 'flex items-center space-x-3 p-3 rounded-xl bg-gray-50 hover:bg-gray-100 cursor-pointer';
+                listItem.onclick = () => showDetail(location.id);
+                let densityColorClass = location.density === 'Ramai' ? 'text-red-700 bg-red-100' : location.density === 'Sedang' ? 'text-yellow-700 bg-yellow-100' : 'text-gray-700 bg-gray-200';
+                listItem.innerHTML = `<img src="${location.logoUrl}" alt="Logo" class="w-16 h-16 rounded-lg object-cover"><div class="flex-grow"><h3 class="font-semibold text-gray-900">${location.name}</h3><p class="text-sm text-gray-500">${location.address}</p><div class="flex items-center space-x-2 mt-1"><span class="px-2 py-0.5 text-xs font-medium text-blue-700 bg-blue-100 rounded-full">${location.type}</span><span class="px-2 py-0.5 text-xs font-medium ${densityColorClass} rounded-full">${location.density}</span></div></div><div class="flex items-center space-x-1 text-yellow-500"><i data-lucide="star" class="w-4 h-4 fill-current"></i><span class="font-bold text-sm text-gray-700">${location.rating}</span></div>`;
+                listContainer.appendChild(listItem);
+                let currentIcon = location.density === 'Ramai' ? redIcon : location.density === 'Sedang' ? yellowIcon : greenIcon;
+                const marker = L.marker(location.latlng, { icon: currentIcon }).addTo(markersLayer);
+                marker.bindPopup(`<b>${location.name}</b>`).on('click', () => { map.setView(location.latlng, 15); showDetail(location.id); });
+            });
+            lucide.createIcons();
+        }
+
+        function renderEducationPage() {
+            const container = document.getElementById('education-list-container');
+            container.innerHTML = '';
+            educationArticles.forEach(article => {
+                const articleEl = document.createElement('div');
+                articleEl.className = 'flex items-center space-x-4 bg-gray-50 p-3 rounded-lg cursor-pointer hover:bg-gray-100';
+                articleEl.onclick = () => showEducationDetail(article.id);
+                articleEl.innerHTML = `<img src="${article.imageUrl}" class="w-20 h-20 rounded-md object-cover flex-shrink-0"><div><h3 class="font-semibold text-gray-900">${article.title}</h3><p class="text-sm text-gray-600 mt-1">${article.summary}</p></div>`;
+                container.appendChild(articleEl);
+            });
+        }
+
+        // --- DETAIL VIEW LOGIC ---
+        const detailView = document.getElementById('detail-view');
+        const educationDetailView = document.getElementById('education-detail-view');
+        function showDetail(locationId) {
+            const location = locations.find(loc => loc.id === locationId);
+            if (!location) return;
+            const reviewsHtml = location.reviews.length > 0 ? location.reviews.map(review => `<div class="border-t border-gray-200 pt-3 mt-3"><div class="flex items-center mb-1"><strong class="mr-2">${review.name}</strong> <div class="flex text-yellow-500">${[...Array(review.rating)].map(() => `<i data-lucide="star" class="w-4 h-4 fill-current"></i>`).join('')}</div></div><p class="text-sm text-gray-600">${review.comment}</p></div>`).join('') : '<p class="text-sm text-gray-500 border-t border-gray-200 pt-3 mt-3">Belum ada ulasan.</p>';
+            detailView.innerHTML = `<div class="flex-grow overflow-y-auto custom-scrollbar"><div class="relative"><img src="${location.imageUrl}" alt="${location.name}" class="w-full h-48 object-cover"><button onclick="hideDetail()" class="absolute top-4 left-4 bg-white/70 p-2 rounded-full backdrop-blur-sm"><i data-lucide="arrow-left" class="w-5 h-5 text-gray-800"></i></button></div><div class="p-4 space-y-4"><h2 class="text-2xl font-bold text-gray-900">${location.name}</h2><div class="mt-4"><h3 class="font-semibold mb-2 text-gray-800">Ulasan Pengguna</h3>${reviewsHtml}</div><div class="mt-6"><h3 class="font-semibold mb-2 text-gray-800">Tulis Ulasan Anda</h3><form id="review-form" data-location-id="${locationId}" class="space-y-3"><input type="text" id="review-name" placeholder="Nama Anda" required class="w-full p-2 border border-gray-300 rounded-lg"><select id="review-rating" class="w-full p-2 border border-gray-300 rounded-lg"><option value="5">5 Bintang</option><option value="4">4 Bintang</option><option value="3">3 Bintang</option><option value="2">2 Bintang</option><option value="1">1 Bintang</option></select><textarea id="review-comment" placeholder="Komentar Anda..." required class="w-full p-2 border border-gray-300 rounded-lg"></textarea><button type="submit" class="w-full bg-green-600 text-white font-bold py-2 rounded-full hover:bg-green-700">Kirim Ulasan</button></form></div></div></div>`;
+            lucide.createIcons();
+            detailView.classList.remove('hidden', 'slide-out');
+            detailView.classList.add('flex', 'slide-in');
+            document.getElementById('review-form').addEventListener('submit', handleReviewSubmit);
+        }
+        function hideDetail() { detailView.classList.remove('slide-in'); detailView.classList.add('slide-out'); setTimeout(() => { detailView.classList.add('hidden'); detailView.classList.remove('flex'); detailView.innerHTML = ''; }, 300); }
+        
+        function showEducationDetail(articleId) {
+            const article = educationArticles.find(a => a.id === articleId);
+            if (!article) return;
+            educationDetailView.innerHTML = `<div class="flex-grow overflow-y-auto custom-scrollbar"><div class="relative"><img src="${article.imageUrl.replace('80x80', '400x200')}" alt="${article.title}" class="w-full h-48 object-cover"><button onclick="hideEducationDetail()" class="absolute top-4 left-4 bg-white/70 p-2 rounded-full backdrop-blur-sm"><i data-lucide="arrow-left" class="w-5 h-5 text-gray-800"></i></button></div><div class="p-6"><h2 class="text-2xl font-bold text-gray-900 mb-4">${article.title}</h2><p class="text-gray-600 leading-relaxed whitespace-pre-line">${article.fullContent}</p></div></div>`;
+            lucide.createIcons();
+            educationDetailView.classList.remove('hidden', 'slide-out');
+            educationDetailView.classList.add('flex', 'slide-in');
+        }
+        function hideEducationDetail() { educationDetailView.classList.remove('slide-in'); educationDetailView.classList.add('slide-out'); setTimeout(() => { educationDetailView.classList.add('hidden'); educationDetailView.classList.remove('flex'); educationDetailView.innerHTML = ''; }, 300); }
+
+        // --- NAVIGATION LOGIC ---
+        function showScreen(screenId) {
+            document.querySelectorAll('.app-screen').forEach(screen => screen.classList.remove('active'));
+            const targetScreen = document.getElementById(screenId);
+            if (targetScreen) targetScreen.classList.add('active');
+            if (screenId === 'screen-beranda') { initMap(); setTimeout(() => { if (map) map.invalidateSize() }, 10); }
+            if (screenId === 'screen-edukasi') renderEducationPage();
+            if (screenId === 'screen-profil') renderProfile();
+        }
+        document.getElementById('nav-container').addEventListener('click', (e) => { const navBtn = e.target.closest('.nav-btn'); if (!navBtn) return; e.preventDefault(); const screenId = `screen-${navBtn.dataset.screen}`; showScreen(screenId); document.querySelectorAll('.nav-btn').forEach(btn => { btn.classList.remove('text-blue-600'); btn.classList.add('text-gray-500'); }); navBtn.classList.add('text-blue-600'); navBtn.classList.remove('text-gray-500'); });
+
+        // --- PROFILE PAGE LOGIC ---
+        function renderProfile() { document.getElementById('profile-name').textContent = userData.name; document.getElementById('profile-email').textContent = userData.email; }
+        function toggleProfileEdit(isEditing) { document.getElementById('profile-display').classList.toggle('hidden', isEditing); document.getElementById('profile-edit-form').classList.toggle('hidden', !isEditing); const btn = document.getElementById('edit-profile-btn'); if (isEditing) { document.getElementById('edit-name').value = userData.name; document.getElementById('edit-email').value = userData.email; btn.innerHTML = '<i data-lucide="save" class="w-5 h-5 mr-2"></i>Simpan Perubahan'; btn.classList.replace('bg-blue-600', 'bg-green-600'); } else { btn.innerHTML = '<i data-lucide="edit" class="w-5 h-5 mr-2"></i>Edit Profil'; btn.classList.replace('bg-green-600', 'bg-blue-600'); } lucide.createIcons(); }
+
+        // --- NOTIFICATION LOGIC ---
+        function showNotification(message) { const notification = document.getElementById('success-notification'); notification.textContent = message; notification.style.opacity = '1'; setTimeout(() => { notification.style.opacity = '0'; }, 2000); }
+
+        // --- EVENT HANDLERS & LISTENERS ---
+        function handleReviewSubmit(e) { e.preventDefault(); const locationId = parseInt(e.target.dataset.locationId); const name = document.getElementById('review-name').value; const rating = parseInt(document.getElementById('review-rating').value); const comment = document.getElementById('review-comment').value; const location = locations.find(loc => loc.id === locationId); if(location) { location.reviews.push({ name, rating, comment }); showDetail(locationId); } }
+        document.getElementById('search-input').addEventListener('input', (e) => { searchTerm = e.target.value; renderContent(); });
+        document.getElementById('sort-by').addEventListener('change', (e) => { sortBy = e.target.value; renderContent(); });
+        document.getElementById('filter-container').addEventListener('click', (e) => { const filterBtn = e.target.closest('.filter-btn'); if (!filterBtn) return; const filter = filterBtn.dataset.filter; if (filter === 'all') activeFilters = { all: true, isIndoor: false, isOutdoor: false, hasAC: false }; else { activeFilters.all = false; activeFilters[filter] = !activeFilters[filter]; if (!activeFilters.isIndoor && !activeFilters.isOutdoor && !activeFilters.hasAC) activeFilters.all = true; } document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active')); Object.keys(activeFilters).forEach(key => { if (activeFilters[key]) document.querySelector(`.filter-btn[data-filter="${key}"]`).classList.add('active'); }); renderContent(); });
+        document.getElementById('locate-btn').addEventListener('click', () => { if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => { map.setView([p.coords.latitude, p.coords.longitude], 16); L.circle([p.coords.latitude, p.coords.longitude], { radius: 100, color: '#3B82F6', fillColor: '#3B82F6', fillOpacity: 0.2 }).addTo(map); }, () => alert('Tidak bisa mendapatkan lokasi Anda.')); else alert('Geolocation tidak didukung oleh browser ini.'); });
+        document.getElementById('report-form').addEventListener('submit', (e) => { e.preventDefault(); showNotification('Laporan berhasil dikirim!'); e.target.reset(); });
+        document.getElementById('add-location-form').addEventListener('submit', (e) => { e.preventDefault(); showNotification('Saran lokasi berhasil dikirim!'); e.target.reset(); });
+        document.getElementById('add-location-btn-map').addEventListener('click', () => { showScreen('screen-tambah'); document.querySelectorAll('.nav-btn').forEach(btn => { btn.classList.remove('text-blue-600'); btn.classList.add('text-gray-500'); }); document.querySelector('.nav-btn[data-screen="tambah"]').classList.add('text-blue-600'); });
+        document.getElementById('edit-profile-btn').addEventListener('click', (e) => { e.preventDefault(); const isEditing = document.getElementById('profile-edit-form').classList.contains('hidden'); if (isEditing) { toggleProfileEdit(true); } else { userData.name = document.getElementById('edit-name').value; userData.email = document.getElementById('edit-email').value; renderProfile(); toggleProfileEdit(false); showNotification('Profil berhasil diperbarui!'); } });
+        
+        // --- INITIAL LOAD ---
+        document.addEventListener('DOMContentLoaded', () => {
+            markersLayer = L.layerGroup();
+            redIcon = createPinIcon('#E53E3E'); yellowIcon = createPinIcon('#D69E2E'); greenIcon = createPinIcon('#38A169');
+            lucide.createIcons();
+            showScreen('screen-beranda');
+            renderContent();
+        });
+    </script>
+</body>
+</html>
