@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartPuff - Versi Web Fitur Lengkap</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Leaflet.js for Interactive Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background-color: #9ca3af; border-radius: 20px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background-color: #e5e7eb; }
+        .leaflet-container { z-index: 10; }
+        .leaflet-popup-content-wrapper { border-radius: 8px; }
+        .modal-enter { animation: fadeIn 0.3s ease-out forwards; }
+        .modal-leave { animation: fadeOut 0.3s ease-in forwards; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+        .filter-btn.active { background-color: #3B82F6; color: white; }
+        .page-content { display: none; }
+        .page-content.active { display: grid; }
+        .page-content.active-flex { display: flex; }
+        .nav-link.active { color: #2563EB; font-weight: 600; }
+    </style>
+</head>
+<body class="bg-gray-100 h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-white shadow-md p-4 flex justify-between items-center flex-shrink-0 z-20">
+        <img src="cloud.png" class="h-10 w-auto">
+        <nav id="main-nav" class="hidden md:flex items-center space-x-6">
+            <a href="#" data-page="beranda" class="nav-link active text-gray-600 hover:text-blue-600 font-medium">Beranda</a>
+            <a href="#" data-page="tambah" class="nav-link text-gray-600 hover:text-blue-600">Tambah Lokasi</a>
+            <a href="#" data-page="lapor" class="nav-link text-gray-600 hover:text-blue-600">Lapor</a>
+            <a href="#" data-page="edukasi" class="nav-link text-gray-600 hover:text-blue-600">Edukasi</a>
+            <a href="#" data-page="profil" class="nav-link text-gray-600 hover:text-blue-600">Profil</a>
+        </nav>
+        <div class="flex items-center space-x-4">
+            <span id="header-user-name" class="font-medium text-gray-700 hidden sm:block">Pengguna</span>
+            <img src="https://placehold.co/40x40/E2E8F0/4A5568?text=U" alt="Foto Profil Pengguna" class="w-10 h-10 rounded-full">
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow overflow-hidden">
+        <!-- Beranda Page -->
+        <div id="page-beranda" class="page-content active h-full grid-cols-1 md:grid-cols-12">
+            <div class="md:col-span-4 lg:col-span-3 h-full flex flex-col bg-white border-r border-gray-200">
+                <div class="p-4 space-y-4 flex-shrink-0">
+                    <div id="weather-widget" class="bg-blue-50 p-3 rounded-lg flex items-center justify-between">
+                        <div>
+                            <p class="font-bold text-blue-800">Cuaca Bandung</p>
+                            <p class="text-sm text-blue-600">Cerah Berawan</p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-2xl font-bold text-blue-800">24°C</p>
+                            <div class="flex items-center space-x-1 text-blue-600">
+                                <i data-lucide="wind" class="w-4 h-4"></i>
+                                <span id="wind-info" class="text-sm">5 km/j</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="relative"><input id="search-input" type="text" placeholder="Cari nama tempat..." class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500"><i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400"></i></div>
+                    <div id="filter-container" class="flex space-x-2"><button data-filter="all" class="filter-btn active flex-grow justify-center px-3 py-1.5 text-sm font-medium rounded-full flex items-center space-x-1 bg-gray-100 text-gray-700">Semua</button><button data-filter="isIndoor" class="filter-btn flex-grow justify-center px-3 py-1.5 text-sm font-medium rounded-full bg-gray-100 text-gray-700">Indoor</button><button data-filter="isOutdoor" class="filter-btn flex-grow justify-center px-3 py-1.5 text-sm font-medium rounded-full bg-gray-100 text-gray-700">Outdoor</button><button data-filter="hasAC" class="filter-btn flex-grow justify-center px-3 py-1.5 text-sm font-medium rounded-full bg-gray-100 text-gray-700">Ber-AC</button></div>
+                    <div><label for="sort-by" class="text-sm font-medium text-gray-700">Urutkan berdasarkan:</label><select id="sort-by" class="mt-1 w-full p-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"><option value="default">Default</option><option value="rating">Rating Tertinggi</option><option value="density">Paling Sepi</option></select></div>
+                </div>
+                <div id="list-container" class="flex-grow overflow-y-auto custom-scrollbar p-4 space-y-3"></div>
+            </div>
+            <div class="md:col-span-8 lg:col-span-9 h-full relative">
+                <div id="map" class="w-full h-full"></div>
+                <div id="locate-btn" class="absolute top-4 right-4 bg-white p-2 rounded-lg shadow-lg z-20 cursor-pointer"><i data-lucide="crosshair" class="w-6 h-6 text-blue-600"></i></div>
+            </div>
+        </div>
+        
+        <!-- Tambah Lokasi Page -->
+        <div id="page-tambah" class="page-content h-full flex-col items-center justify-center bg-white p-6 md:p-10 overflow-y-auto custom-scrollbar">
+            <div class="w-full max-w-2xl">
+                <h1 class="text-3xl font-bold text-gray-800 mb-6 text-center">Sarankan Lokasi Baru</h1>
+                <form id="add-location-form" class="space-y-5 bg-gray-50 p-8 rounded-xl border border-gray-200">
+                    <div><label for="loc-name" class="block text-sm font-medium text-gray-700 mb-1">Nama Lokasi</label><input type="text" id="loc-name" required class="w-full p-3 border border-gray-300 rounded-lg"></div>
+                    <div><label for="loc-address" class="block text-sm font-medium text-gray-700 mb-1">Alamat</label><input type="text" id="loc-address" required class="w-full p-3 border border-gray-300 rounded-lg"></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-1">Fasilitas</label><div class="flex space-x-4"><label class="flex items-center"><input type="checkbox" id="loc-indoor" class="h-4 w-4"> <span class="ml-2">Indoor</span></label><label class="flex items-center"><input type="checkbox" id="loc-outdoor" class="h-4 w-4"> <span class="ml-2">Outdoor</span></label><label class="flex items-center"><input type="checkbox" id="loc-ac" class="h-4 w-4"> <span class="ml-2">Ber-AC</span></label></div></div>
+                    <button type="submit" class="w-full bg-blue-600 text-white font-bold py-3 rounded-full hover:bg-blue-700 transition-colors text-lg">Sarankan Lokasi</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Lapor Page -->
+        <div id="page-lapor" class="page-content h-full flex-col items-center justify-center bg-white p-6 md:p-10">
+            <div class="w-full max-w-2xl">
+                <h1 class="text-3xl font-bold text-gray-800 mb-6 text-center">Formulir Laporan</h1>
+                <form id="report-form" class="space-y-5 bg-gray-50 p-8 rounded-xl border border-gray-200">
+                    <div><label for="report-type" class="block text-sm font-medium text-gray-700 mb-1">Jenis Pelanggaran</label><select id="report-type" class="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"><option>Merokok di luar zona</option><option>Zona merokok kotor/tidak terawat</option><option>Fasilitas zona rusak</option><option>Lainnya</option></select></div>
+                    <div><label for="report-description" class="block text-sm font-medium text-gray-700 mb-1">Deskripsi Laporan</label><textarea id="report-description" rows="4" placeholder="Jelaskan detail laporan Anda di sini..." class="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea></div>
+                    <div><label class="block text-sm font-medium text-gray-700 mb-1">Tambah Foto (Opsional)</label><div class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-md"><div class="space-y-1 text-center"><i data-lucide="image" class="mx-auto h-12 w-12 text-gray-400"></i><div class="flex text-sm text-gray-600"><label for="file-upload" class="relative cursor-pointer bg-white rounded-md font-medium text-blue-600 hover:text-blue-500"><span>Unggah file</span><input id="file-upload" name="file-upload" type="file" class="sr-only"></label><p class="pl-1">atau seret dan lepas</p></div><p class="text-xs text-gray-500">PNG, JPG hingga 10MB</p></div></div></div>
+                    <button type="submit" class="w-full bg-blue-600 text-white font-bold py-3 rounded-full hover:bg-blue-700 transition-colors text-lg">Kirim Laporan</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Edukasi Page -->
+        <div id="page-edukasi" class="page-content h-full flex-col items-center bg-white p-6 md:p-10 overflow-y-auto custom-scrollbar">
+            <div class="w-full max-w-3xl">
+                <h1 class="text-3xl font-bold text-gray-800 mb-6 text-center">Pusat Edukasi & Informasi</h1>
+                <div class="space-y-4">
+                    <details class="group bg-gray-50 p-4 rounded-lg cursor-pointer"><summary class="flex justify-between items-center font-semibold text-gray-900 text-lg">Bahaya Asap Rokok Pasif Bagi Keluarga<i data-lucide="chevron-down" class="w-5 h-5 transition-transform group-open:rotate-180"></i></summary><div class="mt-3 text-gray-600 text-sm leading-relaxed"><p>Asap rokok pasif mengandung lebih dari 7.000 bahan kimia, di antaranya ratusan beracun dan sekitar 70 dapat menyebabkan kanker. Paparan asap rokok pasif dapat meningkatkan risiko penyakit jantung, kanker paru-paru, dan masalah pernapasan serius pada anak-anak dan orang dewasa yang tidak merokok.</p></div></details>
+                    <details class="group bg-gray-50 p-4 rounded-lg cursor-pointer"><summary class="flex justify-between items-center font-semibold text-gray-900 text-lg">5 Tips Efektif Berhenti Merokok<i data-lucide="chevron-down" class="w-5 h-5 transition-transform group-open:rotate-180"></i></summary><div class="mt-3 text-gray-600 text-sm leading-relaxed"><ol class="list-decimal list-inside space-y-2"><li><b>Tetapkan Tanggal:</b> Pilih tanggal spesifik untuk berhenti dan berkomitmenlah.</li><li><b>Cari Dukungan:</b> Beri tahu keluarga dan teman tentang niat Anda.</li><li><b>Kelola Stres:</b> Cari cara sehat untuk mengatasi stres seperti olahraga atau meditasi.</li><li><b>Hindari Pemicu:</b> Jauhi situasi atau kebiasaan yang memicu keinginan merokok.</li><li><b>Rayakan Keberhasilan:</b> Hargai setiap pencapaian, sekecil apapun itu.</li></ol></div></details>
+                    <details class="group bg-gray-50 p-4 rounded-lg cursor-pointer"><summary class="flex justify-between items-center font-semibold text-gray-900 text-lg">Etika Merokok di Ruang Publik<i data-lucide="chevron-down" class="w-5 h-5 transition-transform group-open:rotate-180"></i></summary><div class="mt-3 text-gray-600 text-sm leading-relaxed"><p>Menjadi perokok yang bertanggung jawab berarti menghormati orang lain. Selalu gunakan zona merokok yang telah disediakan, jangan membuang puntung sembarangan, dan perhatikan arah angin untuk meminimalisir paparan asap kepada orang di sekitar Anda. Kesadaran ini menciptakan lingkungan yang lebih nyaman bagi semua orang.</p></div></details>
+                </div>
+            </div>
+        </div>
+
+        <!-- Profil Page -->
+        <div id="page-profil" class="page-content h-full flex-col items-center justify-center bg-white p-6 md:p-10">
+            <div class="w-full max-w-md">
+                <h1 class="text-3xl font-bold text-gray-800 mb-6 text-center">Profil Saya</h1>
+                <div class="bg-gray-50 p-8 rounded-xl border border-gray-200 text-center">
+                    <img src="https://placehold.co/96x96/E2E8F0/4A5568?text=U" alt="Foto Profil" class="w-24 h-24 rounded-full mb-4 mx-auto">
+                    <div id="profile-display">
+                        <h2 id="profile-name" class="text-2xl font-bold text-gray-800"></h2>
+                        <p id="profile-email" class="text-gray-500"></p>
+                    </div>
+                    <div id="profile-edit-form" class="hidden space-y-4">
+                        <input type="text" id="edit-name" class="w-full p-2 border border-gray-300 rounded-lg text-center text-2xl font-bold">
+                        <input type="email" id="edit-email" class="w-full p-2 border border-gray-300 rounded-lg text-center">
+                    </div>
+                    <button id="edit-profile-btn" class="mt-6 w-full bg-blue-600 text-white font-bold py-3 rounded-full hover:bg-blue-700">Edit Profil</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Detail Modal -->
+    <div id="detail-modal" class="fixed inset-0 bg-black bg-opacity-50 z-40 hidden items-center justify-center p-4"></div>
+    
+    <!-- Notifikasi Sukses -->
+    <div id="success-notification" class="fixed top-5 right-5 bg-green-500 text-white py-2 px-4 rounded-lg shadow-lg transform translate-x-[120%] transition-transform duration-300 z-50">Aksi berhasil!</div>
+
+    <script>
+        // --- DATA PENGGUNA & LOKASI ---
+        let userData = {
+            name: 'Pengguna SmartPuff',
+            email: 'pengguna.smartpuff@email.com'
+        };
+        let locations = [
+            { id: 1, name: 'Kopi Kenangan Jiwa', address: 'Jl. Merdeka No. 12', type: 'Outdoor', density: 'Ramai', rating: 4.8, description: 'Tempat nyaman untuk bersantai sambil merokok di area terbuka.', imageUrl: 'https://placehold.co/600x300/CBD5E0/4A5568?text=Kopi+Kenangan', logoUrl: 'https://placehold.co/64x64/CBD5E0/4A5568?text=KKJ', latlng: [-6.914744, 107.609810], isIndoor: false, isOutdoor: true, hasAC: false, reviews: [{name: 'Budi', rating: 5, comment: 'Tempatnya asik banget buat nongkrong sore.'}] },
+            { id: 2, name: 'Urban Rooftop Space', address: 'Gedung B, Lt. 5', type: 'Indoor & Outdoor', density: 'Sedang', rating: 4.5, description: 'Dilengkapi AC di area indoor, pemandangan kota, musik live.', imageUrl: 'https://placehold.co/600x300/A0AEC0/FFFFFF?text=Urban+Rooftop', logoUrl: 'https://placehold.co/64x64/A0AEC0/FFFFFF?text=URS', latlng: [-6.924744, 107.619810], isIndoor: true, isOutdoor: true, hasAC: true, reviews: [{name: 'Citra', rating: 4, comment: 'Pemandangannya bagus, tapi agak mahal.'}] },
+            { id: 3, name: 'Taman Kota Sejahtera', address: 'Jl. Pahlawan', type: 'Outdoor', density: 'Sepi', rating: 4.2, description: 'Area terbuka hijau, banyak tempat duduk, udara segar.', imageUrl: 'https://placehold.co/600x300/9AE6B4/2F855A?text=Taman+Kota', logoUrl: 'https://placehold.co/64x64/9AE6B4/2F855A?text=TKS', latlng: [-6.904744, 107.629810], isIndoor: false, isOutdoor: true, hasAC: false, reviews: [] },
+            { id: 4, name: 'Kafe Senja Indoor', address: 'Jl. Asia Afrika', type: 'Indoor', density: 'Sedang', rating: 4.6, description: 'Kafe dengan ruang merokok indoor full AC dan nyaman.', imageUrl: 'https://placehold.co/600x300/FEEBC8/9C4221?text=Kafe+Senja', logoUrl: 'https://placehold.co/64x64/FEEBC8/9C4221?text=KS', latlng: [-6.921838, 107.607123], isIndoor: true, isOutdoor: false, hasAC: true, reviews: [{name: 'Doni', rating: 5, comment: 'Sangat nyaman, AC dingin!'}] },
+        ];
+
+        // --- STATE & MAP VARIABLES ---
+        let activeFilters = { all: true, isIndoor: false, isOutdoor: false, hasAC: false };
+        let searchTerm = '';
+        let sortBy = 'default';
+        let map;
+        let markersLayer;
+        let redIcon, yellowIcon, greenIcon;
+
+        // --- MAP INITIALIZATION ---
+        function initMap() {
+            if (document.getElementById('map') && !map) {
+                map = L.map('map').setView([-6.9175, 107.6191], 13);
+                L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+                    maxZoom: 19,
+                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+                }).addTo(map);
+                markersLayer.addTo(map);
+            }
+        }
+
+        // --- PIN ICONS DEFINITION ---
+        function createPinIcon(color) {
+            const svgIcon = `
+                <svg width="32" height="44" viewBox="0 0 32 44" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
+                            <feDropShadow dx="0" dy="2" stdDeviation="1.5" flood-color="#000000" flood-opacity="0.4"/>
+                        </filter>
+                    </defs>
+                    <g filter="url(#shadow)">
+                        <path d="M16 4C8.268 4 2 10.268 2 18c0 10.5 14 26 14 26s14-15.5 14-26C30 10.268 23.732 4 16 4z" fill="${color}" stroke="#000000" stroke-width="3"/>
+                    </g>
+                </svg>`;
+            return L.icon({
+                iconUrl: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svgIcon),
+                iconSize: [32, 44],
+                iconAnchor: [16, 44],
+                popupAnchor: [0, -44]
+            });
+        }
+
+        // --- RENDERING LOGIC ---
+        function renderContent() {
+            const listContainer = document.getElementById('list-container');
+            if (!listContainer) return;
+            listContainer.innerHTML = '';
+            markersLayer.clearLayers();
+            let processedLocations = [...locations];
+            if (sortBy === 'rating') processedLocations.sort((a, b) => b.rating - a.rating);
+            if (sortBy === 'density') processedLocations.sort((a, b) => (a.density === 'Sepi' ? -1 : a.density === 'Sedang' ? 0 : 1) - (b.density === 'Sepi' ? -1 : b.density === 'Sedang' ? 0 : 1));
+            const filteredLocations = processedLocations.filter(loc => {
+                const matchesSearch = loc.name.toLowerCase().includes(searchTerm.toLowerCase());
+                if (!matchesSearch) return false;
+                if (activeFilters.all) return true;
+                return Object.keys(activeFilters).every(filter => !activeFilters[filter] || loc[filter]);
+            });
+            if (filteredLocations.length === 0) listContainer.innerHTML = `<p class="text-center text-gray-500 mt-4">Tidak ada lokasi yang cocok.</p>`;
+            filteredLocations.forEach(location => {
+                const listItem = document.createElement('div');
+                listItem.className = 'flex items-start space-x-3 p-3 rounded-xl bg-white hover:bg-gray-50 border border-gray-200 cursor-pointer';
+                listItem.onclick = () => showDetail(location.id);
+                let densityColorClass = location.density === 'Ramai' ? 'text-red-700 bg-red-100' : location.density === 'Sedang' ? 'text-yellow-700 bg-yellow-100' : 'text-gray-700 bg-gray-200';
+                listItem.innerHTML = `<img src="${location.logoUrl}" alt="Logo" class="w-12 h-12 rounded-lg object-cover flex-shrink-0 mt-1"><div class="flex-grow"><h3 class="font-semibold text-gray-900">${location.name}</h3><p class="text-sm text-gray-500">${location.address}</p><div class="flex items-center space-x-2 mt-1"><span class="px-2 py-0.5 text-xs font-medium text-blue-700 bg-blue-100 rounded-full">${location.type}</span><span class="px-2 py-0.5 text-xs font-medium ${densityColorClass} rounded-full">${location.density}</span></div></div>`;
+                listContainer.appendChild(listItem);
+                let currentIcon = location.density === 'Ramai' ? redIcon : location.density === 'Sedang' ? yellowIcon : greenIcon;
+                const marker = L.marker(location.latlng, { icon: currentIcon }).addTo(markersLayer);
+                marker.bindPopup(`<b>${location.name}</b>`).on('click', () => { map.setView(location.latlng, 15); showDetail(location.id); });
+            });
+            lucide.createIcons();
+        }
+
+        // --- DETAIL MODAL LOGIC ---
+        const detailModal = document.getElementById('detail-modal');
+        function showDetail(locationId) {
+            const location = locations.find(loc => loc.id === locationId);
+            if (!location) return;
+            const reviewsHtml = location.reviews.length > 0 ? location.reviews.map(review => `<div class="border-t border-gray-200 pt-3 mt-3"><div class="flex items-center mb-1"><strong class="mr-2">${review.name}</strong> <div class="flex text-yellow-500">${[...Array(review.rating)].map(() => `<i data-lucide="star" class="w-4 h-4 fill-current"></i>`).join('')}</div></div><p class="text-sm text-gray-600">${review.comment}</p></div>`).join('') : '<p class="text-sm text-gray-500 border-t border-gray-200 pt-3 mt-3">Belum ada ulasan.</p>';
+            detailModal.innerHTML = `<div class="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col modal-enter"><img src="${location.imageUrl}" alt="${location.name}" class="w-full h-56 object-cover rounded-t-lg"><div class="p-6 flex-grow overflow-y-auto custom-scrollbar"><div class="flex justify-between items-start"><div><h2 class="text-2xl font-bold text-gray-900">${location.name}</h2><p class="text-gray-500">${location.address}</p></div><div class="flex items-center space-x-1 text-yellow-500 flex-shrink-0 ml-4"><i data-lucide="star" class="w-5 h-5 fill-current"></i><span class="font-bold text-gray-700">${location.rating}</span></div></div><div class="flex items-center space-x-2 my-4"><span class="px-3 py-1 text-sm font-medium text-blue-700 bg-blue-100 rounded-full">${location.type}</span><span id="detail-density-${location.id}" class="px-3 py-1 text-sm font-medium rounded-full"></span></div><div class="border-t border-b border-gray-200 py-4"><h3 class="font-semibold mb-3 text-gray-800">Fasilitas</h3><div class="flex space-x-6 text-center">${location.isOutdoor ? `<div class="flex flex-col items-center space-y-1 text-gray-600"><i data-lucide="sun" class="w-8 h-8 text-blue-500"></i><span class="text-xs font-medium">Outdoor</span></div>` : ''}${location.isIndoor ? `<div class="flex flex-col items-center space-y-1 text-gray-600"><i data-lucide="building-2" class="w-8 h-8 text-blue-500"></i><span class="text-xs font-medium">Indoor</span></div>` : ''}${location.hasAC ? `<div class="flex flex-col items-center space-y-1 text-gray-600"><i data-lucide="air-vent" class="w-8 h-8 text-blue-500"></i><span class="text-xs font-medium">Ber-AC</span></div>` : ''}</div></div><div class="mt-4"><h3 class="font-semibold mb-2 text-gray-800">Ulasan Pengguna</h3>${reviewsHtml}</div><div class="mt-6"><h3 class="font-semibold mb-2 text-gray-800">Tulis Ulasan Anda</h3><form id="review-form" data-location-id="${locationId}" class="space-y-3"><input type="text" id="review-name" placeholder="Nama Anda" required class="w-full p-2 border border-gray-300 rounded-lg"><select id="review-rating" class="w-full p-2 border border-gray-300 rounded-lg"><option value="5">5 Bintang</option><option value="4">4 Bintang</option><option value="3">3 Bintang</option><option value="2">2 Bintang</option><option value="1">1 Bintang</option></select><textarea id="review-comment" placeholder="Komentar Anda..." required class="w-full p-2 border border-gray-300 rounded-lg"></textarea><button type="submit" class="w-full bg-green-600 text-white font-bold py-2 rounded-full hover:bg-green-700">Kirim Ulasan</button></form></div></div><div class="p-4 border-t border-gray-200 flex-shrink-0 flex space-x-3"><button class="w-full bg-blue-600 text-white font-bold py-3 rounded-full hover:bg-blue-700">Dapatkan Arah</button><button onclick="hideDetail()" class="w-full bg-gray-200 text-gray-800 font-bold py-3 rounded-full hover:bg-gray-300">Tutup</button></div></div>`;
+            const densityTag = document.getElementById(`detail-density-${location.id}`);
+            densityTag.textContent = location.density;
+            densityTag.className += location.density === 'Ramai' ? ' text-red-700 bg-red-100' : location.density === 'Sedang' ? ' text-yellow-700 bg-yellow-100' : ' text-gray-700 bg-gray-200';
+            lucide.createIcons();
+            detailModal.classList.remove('hidden');
+            detailModal.classList.add('flex');
+            document.getElementById('review-form').addEventListener('submit', handleReviewSubmit);
+        }
+        function hideDetail() {
+            const modalContent = detailModal.firstElementChild;
+            if(modalContent) modalContent.classList.replace('modal-enter', 'modal-leave');
+            setTimeout(() => { detailModal.classList.add('hidden'); detailModal.classList.remove('flex'); detailModal.innerHTML = ''; }, 300);
+        }
+
+        // --- NAVIGATION LOGIC ---
+        function showPage(pageId) {
+            document.querySelectorAll('.page-content').forEach(page => page.classList.remove('active', 'active-flex'));
+            const targetPage = document.getElementById(pageId);
+            if (targetPage) targetPage.classList.add(pageId === 'page-beranda' ? 'active' : 'active-flex');
+            if (pageId === 'page-beranda') {
+                initMap();
+                setTimeout(() => { if (map) map.invalidateSize() }, 10);
+            }
+            if (pageId === 'page-profil') {
+                renderProfile();
+            }
+            document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
+            document.querySelector(`.nav-link[data-page="${pageId.split('-')[1]}"]`).classList.add('active');
+        }
+
+        // --- PROFILE PAGE LOGIC ---
+        function renderProfile() {
+            document.getElementById('profile-name').textContent = userData.name;
+            document.getElementById('profile-email').textContent = userData.email;
+            document.getElementById('header-user-name').textContent = userData.name;
+        }
+
+        function toggleProfileEdit(isEditing) {
+            const displayDiv = document.getElementById('profile-display');
+            const formDiv = document.getElementById('profile-edit-form');
+            const editBtn = document.getElementById('edit-profile-btn');
+
+            displayDiv.classList.toggle('hidden', isEditing);
+            formDiv.classList.toggle('hidden', !isEditing);
+
+            if (isEditing) {
+                document.getElementById('edit-name').value = userData.name;
+                document.getElementById('edit-email').value = userData.email;
+                editBtn.textContent = 'Simpan Perubahan';
+                editBtn.classList.replace('bg-blue-600', 'bg-green-600');
+                editBtn.classList.replace('hover:bg-blue-700', 'hover:bg-green-700');
+            } else {
+                editBtn.textContent = 'Edit Profil';
+                editBtn.classList.replace('bg-green-600', 'bg-blue-600');
+                editBtn.classList.replace('hover:bg-green-700', 'hover:bg-blue-700');
+            }
+        }
+
+        // --- NOTIFICATION LOGIC ---
+        function showNotification(message) {
+            const notification = document.getElementById('success-notification');
+            notification.textContent = message;
+            notification.style.transform = 'translateX(0)';
+            setTimeout(() => { notification.style.transform = 'translateX(120%)'; }, 3000);
+        }
+
+        // --- EVENT HANDLERS & LISTENERS ---
+        function handleReviewSubmit(e) {
+            e.preventDefault();
+            const locationId = parseInt(e.target.dataset.locationId);
+            const name = document.getElementById('review-name').value;
+            const rating = parseInt(document.getElementById('review-rating').value);
+            const comment = document.getElementById('review-comment').value;
+            const location = locations.find(loc => loc.id === locationId);
+            if(location) {
+                location.reviews.push({ name, rating, comment });
+                showDetail(locationId);
+            }
+        }
+        document.getElementById('main-nav').addEventListener('click', (e) => { if (e.target.tagName === 'A') { e.preventDefault(); showPage(`page-${e.target.dataset.page}`); } });
+        document.getElementById('search-input').addEventListener('input', (e) => { searchTerm = e.target.value; renderContent(); });
+        document.getElementById('sort-by').addEventListener('change', (e) => { sortBy = e.target.value; renderContent(); });
+        document.getElementById('filter-container').addEventListener('click', (e) => {
+            const filterBtn = e.target.closest('.filter-btn');
+            if (!filterBtn) return;
+            const filter = filterBtn.dataset.filter;
+            if (filter === 'all') activeFilters = { all: true, isIndoor: false, isOutdoor: false, hasAC: false };
+            else { activeFilters.all = false; activeFilters[filter] = !activeFilters[filter]; if (!activeFilters.isIndoor && !activeFilters.isOutdoor && !activeFilters.hasAC) activeFilters.all = true; }
+            document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+            Object.keys(activeFilters).forEach(key => { if (activeFilters[key]) document.querySelector(`.filter-btn[data-filter="${key}"]`).classList.add('active'); });
+            renderContent();
+        });
+        document.getElementById('locate-btn').addEventListener('click', () => { if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => { map.setView([p.coords.latitude, p.coords.longitude], 16); L.circle([p.coords.latitude, p.coords.longitude], { radius: 100, color: '#3B82F6', fillColor: '#3B82F6', fillOpacity: 0.2 }).addTo(map); }, () => alert('Tidak bisa mendapatkan lokasi Anda.')); else alert('Geolocation tidak didukung oleh browser ini.'); });
+        detailModal.addEventListener('click', (e) => { if (e.target === detailModal) hideDetail(); });
+        document.getElementById('report-form').addEventListener('submit', (e) => { e.preventDefault(); showNotification('Laporan berhasil dikirim!'); e.target.reset(); });
+        document.getElementById('add-location-form').addEventListener('submit', (e) => { e.preventDefault(); showNotification('Saran lokasi berhasil dikirim!'); e.target.reset(); });
+        document.getElementById('edit-profile-btn').addEventListener('click', () => {
+            const isEditing = document.getElementById('profile-edit-form').classList.contains('hidden');
+            if (isEditing) {
+                toggleProfileEdit(true);
+            } else {
+                // Save logic
+                userData.name = document.getElementById('edit-name').value;
+                userData.email = document.getElementById('edit-email').value;
+                renderProfile();
+                toggleProfileEdit(false);
+                showNotification('Profil berhasil diperbarui!');
+            }
+        });
+
+        // --- INITIAL LOAD ---
+        document.addEventListener('DOMContentLoaded', () => {
+            markersLayer = L.layerGroup();
+            redIcon = createPinIcon('#E53E3E'); yellowIcon = createPinIcon('#D69E2E'); greenIcon = createPinIcon('#38A169');
+            lucide.createIcons();
+            showPage('page-beranda');
+            renderContent();
+        });
+    </script>
+</body>
+</html>
